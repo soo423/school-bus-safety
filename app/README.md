@@ -3,7 +3,7 @@
 통학이의 Flutter 앱입니다. 하나의 앱에서 로그인한 계정의 역할(JWT)에 따라 **기사 앱**과 **학부모 앱** 화면이 나뉩니다. 관리자 웹과 AI 판정은 서버 저장소에 있습니다.
 
 - 서버(API·관리자 웹·AI): [hjiwoong/final_project_api](https://github.com/hjiwoong/final_project_api)
-- 배포 서버 주소: https://afoot-handrail-pod.ngrok-free.dev (팀원 PC 서버 + ngrok)
+- 배포 서버 주소: `<서버 주소>` (빌드할 때 `--dart-define=API_BASE_URL`로 지정)
 
 기사는 운행 시작(승차 완료)과 종점 하차 때 헤드레스트 거치대에 단 휴대폰으로 차량 내부 사진을 찍습니다. 서버가 YOLO로 인원을 세어 승차 인원과 비교하고, 차 안에 사람이 남은 것으로 의심되면 기사·관리자·보호자에게 알림을 보냅니다. 기사가 차량 내부를 직접 확인하고 사유를 남겨야 운행이 끝납니다.
 
@@ -102,10 +102,10 @@ test/                    위젯·모델 테스트
    ```
    flutter pub get
    ```
-2. 서버 주소를 넣어 실행합니다. 주소를 넣지 않으면 `lib/core/config/env.dart`의 기본값(개발용 내부 IP)으로 접속합니다.
+2. 서버 주소를 넣어 실행합니다. 주소를 넣지 않으면 `lib/core/config/env.dart`의 기본값(Android 에뮬레이터용 `http://10.0.2.2:8000`)으로 접속합니다.
    ```
    # 배포 서버 (ngrok)
-   flutter run --dart-define=API_BASE_URL=https://afoot-handrail-pod.ngrok-free.dev
+   flutter run --dart-define=API_BASE_URL=<서버 주소>
 
    # 같은 와이파이의 서버 PC
    flutter run --dart-define=API_BASE_URL=http://<서버IP>:8000
@@ -113,7 +113,7 @@ test/                    위젯·모델 테스트
    Android 에뮬레이터에서 내 PC의 서버에 붙을 때는 `http://10.0.2.2:8000`을 씁니다.
 3. 배포용 APK를 만듭니다.
    ```
-   flutter build apk --release --dart-define=API_BASE_URL=https://afoot-handrail-pod.ngrok-free.dev
+   flutter build apk --release --dart-define=API_BASE_URL=<서버 주소>
    ```
    결과 파일은 `build/app/outputs/flutter-apk/app-release.apk`입니다.
 

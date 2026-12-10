@@ -1,0 +1,41 @@
+# Secrets
+.env
+.env.*
+!.env.example
+secrets/
+*.jks
+*.keystore
+key.properties
+local.properties
+**/serviceAccount*.json
+**/*firebase-adminsdk*.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+*.iml
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs / crash dumps
+*.log
+hs_err_pid*.log
+
+# Local tools & runtime data
+ngrok.exe
+*.exe
+api/uploads/
+api/chroma_db/
+api/rag_index.json

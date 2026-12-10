@@ -1,0 +1,194 @@
+import 'package:flutter/material.dart';
+
+// 학부모 앱 정보 화면
+class AppInfoScreen extends StatelessWidget {
+  const AppInfoScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('앱 정보')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const SizedBox(height: 24),
+
+          // 서비스 아이콘
+          Center(
+            child: CircleAvatar(
+              radius: 42,
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              child: Icon(
+                Icons.directions_bus,
+                size: 46,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // 서비스 이름
+          Center(
+            child: Text(
+              'AI 통학버스 안전관리 서비스',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          Center(
+            child: Text(
+              '어린이의 안전한 통학을 위한 AI 기반 안전관리',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 32),
+
+          // 서비스 소개
+          const Text(
+            '서비스 소개',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+
+          const SizedBox(height: 12),
+
+          Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'AI 통학버스 안전관리 서비스는 차량 내부 카메라와 '
+                'AI 인원 검출 기술을 활용하여 어린이의 승하차 상태를 '
+                '교차 확인하고, 미하차 의심 상황을 감지하는 '
+                '안전관리 서비스입니다.\n\n'
+                '학부모는 앱을 통해 자녀의 승하차 상태, '
+                '차량 운행 현황, 안전 알림 등을 확인할 수 있습니다.',
+                style: TextStyle(fontSize: 14, height: 1.6),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 24),
+
+          // 주요 기능
+          const Text(
+            '주요 기능',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+
+          const SizedBox(height: 12),
+
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(
+                    Icons.child_care,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  title: Text('자녀 승하차 확인'),
+                  subtitle: Text('자녀의 승차 및 하차 상태 확인'),
+                ),
+
+                Divider(height: 1),
+
+                ListTile(
+                  leading: Icon(
+                    Icons.warning_amber_rounded,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  title: Text('미하차 의심 경고'),
+                  subtitle: Text('차량 내 잔류 인원 감지 및 경고'),
+                ),
+
+                Divider(height: 1),
+
+                ListTile(
+                  leading: Icon(
+                    Icons.location_on_outlined,
+                    color: Theme.of(context).colorScheme.tertiary,
+                  ),
+                  title: Text('버스 운행 현황'),
+                  subtitle: Text('차량 위치 및 예상 도착 시간 확인'),
+                ),
+
+                Divider(height: 1),
+
+                ListTile(
+                  leading: Icon(
+                    Icons.event_available,
+                    color: Theme.of(context).colorScheme.secondary,
+                  ),
+                  title: Text('출석·결석 관리'),
+                  subtitle: Text('자녀의 날짜별 등교 및 결석 설정'),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 24),
+
+          // 앱 버전 정보
+          const Text(
+            '앱 정보',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+
+          const SizedBox(height: 12),
+
+          Card(
+            child: Column(
+              children: [
+                ListTile(title: Text('서비스 유형'), trailing: Text('학부모')),
+
+                Divider(height: 1),
+
+                ListTile(title: Text('앱 버전'), trailing: Text('1.0.0')),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 24),
+
+          // 서비스 안내
+          Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+
+                  SizedBox(width: 12),
+
+                  Expanded(
+                    child: Text(
+                      'AI 미하차 경고는 기사의 하차 확인 의무를 대신하지 않는 '
+                      '보조 수단입니다. 경고를 받으면 기관과 기사가 차량 내부를 '
+                      '직접 확인한 뒤 조치 결과를 알려 드립니다.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+}

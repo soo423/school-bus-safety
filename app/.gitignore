@@ -1,0 +1,27 @@
+# Flutter/Dart/Pub specific
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+/config/local.json
+workspace.xml
+
+# IDE specific
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Miscellaneous
+*.class
+*.log
+*.lock
+.DS_Store
+
+.idea/workspace.xml
+flutter_build_log.txt
+*.bak
+
+*.patch

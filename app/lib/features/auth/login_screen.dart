@@ -1,0 +1,406 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
+import '../../core/errors/app_error_message.dart';
+import '../../core/config/env.dart';
+import '../../core/theme/app_theme.dart';
+import '../../theme/app_colors.dart';
+import '../../data/api/api_repository.dart';
+import '../../data/models/account_deletion_schedule.dart';
+import '../../data/models/user_role.dart';
+import '../driver/driver_shell.dart';
+import '../parent/parent_shell.dart';
+import 'account_removal_screen.dart';
+import 'email_login_screen.dart';
+import 'signup_screen.dart';
+
+import '../../core/notifications/in_app_notification_banner.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  bool _loading = false;
+  bool _restoringSession = true;
+  AccountDeletionSchedule? _pendingDeletionSchedule;
+  String? _pendingDeletionEmail;
+  String? _pendingDeletionGoogleToken;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    UserRole? role;
+    try {
+      role = await ApiRepository.instance.restoreSession();
+    } catch (error) {
+      if (!mounted) return;
+      InAppNotificationBanner.showMessage(
+        AppErrorMessage.from(
+          error,
+          fallback: '로그인 상태를 확인하지 못했습니다. 다시 시도해 주세요.',
+        ),
+      );
+    }
+    if (!mounted) return;
+    setState(() => _restoringSession = false);
+    if (role != null) _navigateToRole(role);
+  }
+
+  Future<UserRole?> _loginWithGoogle() async {
+    setState(() => _loading = true);
+    String? googleEmail;
+    String? googleIdToken;
+    try {
+      if (Env.googleServerClientId.isEmpty) {
+        throw StateError('Google 웹 클라이언트 ID를 GOOGLE_SERVER_CLIENT_ID로 설정하세요.');
+      }
+
+      final googleSignIn = GoogleSignIn(
+        serverClientId: Env.googleServerClientId,
+      );
+      final account = await googleSignIn.signIn();
+      if (account == null) return null;
+      googleEmail = account.email;
+
+      googleIdToken = (await account.authentication).idToken;
+      if (googleIdToken == null || googleIdToken.isEmpty) {
+        throw StateError('Google ID 토큰을 받지 못했습니다. OAuth 설정을 확인하세요.');
+      }
+
+      return await ApiRepository.instance.loginWithGoogle(googleIdToken);
+    } on DioException catch (error) {
+      final detail = error.response?.data is Map
+          ? error.response?.data['detail']?.toString() ?? ''
+          : '';
+      if (error.response?.statusCode == 403 && detail.contains('계정 삭제 유예 중')) {
+        try {
+          final schedule = await ApiRepository.instance
+              .getAccountDeletionStatus(
+                email: googleEmail!,
+                googleIdToken: googleIdToken!,
+              );
+          if (mounted) {
+            setState(() {
+              _pendingDeletionSchedule = schedule;
+              _pendingDeletionEmail = googleEmail;
+              _pendingDeletionGoogleToken = googleIdToken;
+            });
+          }
+        } catch (statusError) {
+          if (mounted) {
+            InAppNotificationBanner.showMessage(
+              AppErrorMessage.from(
+                statusError,
+                fallback: '계정 삭제 진행 상태를 확인하지 못했습니다. 다시 시도해 주세요.',
+              ),
+            );
+          }
+        }
+        return null;
+      }
+      if (!mounted) return null;
+      InAppNotificationBanner.showMessage(
+        AppErrorMessage.from(
+          error,
+          fallback: 'Google 로그인을 완료하지 못했습니다. 다시 시도해 주세요.',
+          isLogin: true,
+        ),
+      );
+      return null;
+    } catch (e) {
+      if (!mounted) return null;
+      InAppNotificationBanner.showMessage(
+        AppErrorMessage.from(
+          e,
+          fallback: 'Google 로그인을 완료하지 못했습니다. 다시 시도해 주세요.',
+          isLogin: true,
+        ),
+      );
+      return null;
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _showLoginOptions() async {
+    final result = await showModalBottomSheet<_LoginSheetResult>(
+      context: context,
+      isScrollControlled: true,
+      enableDrag: false,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => _LoginOptionsSheet(
+        loading: _loading,
+        onGoogleLogin: () async {
+          final role = await _loginWithGoogle();
+          if (role != null && sheetContext.mounted) {
+            Navigator.of(sheetContext).pop(_resultFor(role));
+          } else if (_pendingDeletionSchedule != null && sheetContext.mounted) {
+            Navigator.of(sheetContext).pop(_LoginSheetResult.accountDeletion);
+          }
+        },
+        onEmailLogin: () =>
+            Navigator.of(sheetContext).pop(_LoginSheetResult.email),
+      ),
+    );
+    if (!mounted || result == null) return;
+    if (result == _LoginSheetResult.accountDeletion) {
+      final schedule = _pendingDeletionSchedule;
+      final email = _pendingDeletionEmail;
+      final googleIdToken = _pendingDeletionGoogleToken;
+      _pendingDeletionSchedule = null;
+      _pendingDeletionEmail = null;
+      _pendingDeletionGoogleToken = null;
+      if (schedule == null || email == null) return;
+      final role = await Navigator.of(context).push<UserRole>(
+        MaterialPageRoute(
+          builder: (_) => AccountDeletionPendingScreen(
+            email: email,
+            googleIdToken: googleIdToken,
+            schedule: schedule,
+          ),
+        ),
+      );
+      if (role != null && mounted) _navigateToRole(role);
+      return;
+    }
+    if (result == _LoginSheetResult.email) {
+      final role = await Navigator.of(context).push<UserRole>(
+        MaterialPageRoute(builder: (_) => const EmailLoginScreen()),
+      );
+      if (!mounted || role == null) return;
+      _navigateToRole(role);
+    } else {
+      _navigateToRole(
+        result == _LoginSheetResult.driver ? UserRole.driver : UserRole.parent,
+      );
+    }
+  }
+
+  _LoginSheetResult _resultFor(UserRole role) => role == UserRole.driver
+      ? _LoginSheetResult.driver
+      : _LoginSheetResult.parent;
+
+  void _navigateToRole(UserRole role) {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (_) =>
+            role == UserRole.driver ? const DriverShell() : const ParentShell(),
+      ),
+      (_) => false,
+    );
+  }
+
+  void _showSignUp() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const SignupScreen()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_restoringSession) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 18),
+          child: Column(
+            children: [
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        const _BusIllustration(),
+                        const SizedBox(height: 28),
+                        Text(
+                          '안전한 통학의 시작',
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          '아이들의 등하굣길을 함께 지켜요',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.5,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const Row(mainAxisAlignment: MainAxisAlignment.center),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 52,
+                      child: OutlinedButton(
+                        onPressed: _loading ? null : _showLoginOptions,
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: AppColors.textPrimary,
+                          side: const BorderSide(color: AppColors.primary),
+                          shape: const StadiumBorder(),
+                        ),
+                        child: const Text(
+                          '로그인',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: SizedBox(
+                      height: 52,
+                      child: FilledButton(
+                        onPressed: _showSignUp,
+                        style: FilledButton.styleFrom(
+                          shape: const StadiumBorder(),
+                        ),
+                        child: const Text(
+                          '회원가입',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BusIllustration extends StatelessWidget {
+  const _BusIllustration();
+
+  @override
+  Widget build(BuildContext context) {
+    return SvgPicture.asset(
+      'assets/images/tonghaki_side_bus.svg',
+      width: 280,
+      semanticsLabel: '통학이 버스',
+    );
+  }
+}
+
+enum _LoginSheetResult { email, driver, parent, accountDeletion }
+
+class _LoginOptionsSheet extends StatelessWidget {
+  const _LoginOptionsSheet({
+    required this.loading,
+    required this.onGoogleLogin,
+    required this.onEmailLogin,
+  });
+
+  final bool loading;
+  final Future<void> Function() onGoogleLogin;
+  final VoidCallback onEmailLogin;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SheetSurface(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 20),
+          const Text(
+            '로그인 방법 선택',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 52,
+            child: OutlinedButton.icon(
+              onPressed: loading ? null : onGoogleLogin,
+              icon: FaIcon(
+                FontAwesomeIcons.google,
+                size: 18,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+              label: Text(
+                'Google 계정으로 계속하기',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                backgroundColor:
+                    Theme.of(context).brightness == Brightness.light
+                    ? AppColors.surface
+                    : null,
+                side: BorderSide(color: Theme.of(context).colorScheme.outline),
+                shape: const StadiumBorder(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 48,
+            child: TextButton.icon(
+              onPressed: loading ? null : onEmailLogin,
+              icon: const Icon(Icons.mail_outline_rounded, size: 18),
+              label: const Text('이메일로 로그인'),
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.onSurface,
+                side: BorderSide(color: Theme.of(context).colorScheme.outline),
+                shape: const StadiumBorder(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
+      ),
+    );
+  }
+}
+
+class _SheetSurface extends StatelessWidget {
+  const _SheetSurface({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Container(
+        margin: AppTheme.sheetMargin,
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
+        decoration: AppTheme.sheetDecoration(context, radius: 20),
+        child: child,
+      ),
+    );
+  }
+}
